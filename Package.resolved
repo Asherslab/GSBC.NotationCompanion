@@ -1,0 +1,14 @@
+{
+  "originHash" : "7dfa1b9d862706ba2a29e8d303200b3f8ab4df0d950ea8f6dbaa0008568c4728",
+  "pins" : [
+    {
+      "identity" : "verovio",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/rism-digital/verovio.git",
+      "state" : {
+        "revision" : "fbe8f4695ab0a123cb096e0cf92354b44f7a2fb8"
+      }
+    }
+  ],
+  "version" : 3
+}

@@ -1,0 +1,12 @@
+# Licensed carol content: keep out of git
+source/
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+.DS_Store
+dist/
+vendor/
+__pycache__/
+*.p8
+*.p12
