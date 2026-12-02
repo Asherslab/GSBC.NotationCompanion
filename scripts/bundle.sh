@@ -30,6 +30,8 @@ STAGE=$(mktemp -d)/NotationCompanion.app
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources" "$STAGE/Contents/Frameworks"
 cp "$BIN/NotationCompanion" "$STAGE/Contents/MacOS/"
 cp -R "$BIN/VerovioToolkit_VerovioToolkit.bundle" "$STAGE/Contents/Resources/"
+V="$STAGE/Contents/Resources/VerovioToolkit_VerovioToolkit.bundle"
+[[ -d "$V/data" || -d "$V/Contents/Resources/data" ]] || { echo "error: Verovio's data folder is missing from $V" >&2; exit 1; }
 cp scripts/icon/AppIcon.icns "$STAGE/Contents/Resources/"   # regenerate with scripts/icon/build-icns.sh
 
 if NDI=$(find_libndi); then

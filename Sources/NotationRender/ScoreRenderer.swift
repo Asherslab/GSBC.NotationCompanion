@@ -13,8 +13,13 @@ public final class ScoreRenderer {
     /// Verovio's fonts and data. In the packaged app they're copied into Contents/Resources; check there first,
     /// because touching SwiftPM's `Bundle.module` when its bundle is missing is a fatal error.
     static let resourcePath: String = {
-        if let res = Bundle.main.resourceURL?.appendingPathComponent("VerovioToolkit_VerovioToolkit.bundle/data"),
-           FileManager.default.fileExists(atPath: res.path) { return res.path }
+        // A single-arch `swift build` makes a flat resource bundle (…bundle/data); a universal build (Xcode's build
+        // system) makes a macOS-style one (…bundle/Contents/Resources/data). Accept either.
+        if let b = Bundle.main.resourceURL?.appendingPathComponent("VerovioToolkit_VerovioToolkit.bundle") {
+            for sub in ["data", "Contents/Resources/data"] where FileManager.default.fileExists(atPath: b.appendingPathComponent(sub).path) {
+                return b.appendingPathComponent(sub).path
+            }
+        }
         return VerovioResources.bundle.bundleURL.appendingPathComponent("data").path
     }()
 
