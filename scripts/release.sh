@@ -27,7 +27,7 @@ if [[ -n "${ASC_KEY_PATH:-}" ]]; then
 else
   NOTARY_AUTH=(--keychain-profile "$PROFILE")
 fi
-xcrun notarytool submit "$ZIP" "${NOTARY_AUTH[@]}" --wait --timeout 30m
+xcrun notarytool submit "$ZIP" "${NOTARY_AUTH[@]}" --wait --timeout "${NOTARY_TIMEOUT:-3h}"   # a team's first submissions can take hours
 xcrun stapler staple dist/NotationCompanion.app
 rm -f "$ZIP"
 ditto -c -k --keepParent dist/NotationCompanion.app "$ZIP"   # re-zip with the ticket stapled

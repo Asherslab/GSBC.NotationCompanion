@@ -14,6 +14,8 @@ concurrency:
 jobs:
   release:
     runs-on: macos-26
+    # Build ~15 min; notarization is usually minutes, but a new Developer ID's first submissions can take hours.
+    timeout-minutes: 240
     permissions:
       contents: write
     steps:
@@ -30,19 +32,52 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved') }}-universal
           restore-keys: spm-${{ runner.os }}-
 
-      - name: Fetch the NDI runtime from NDI's SDK, and refuse it unless NDI signed it
+      # The NDI SDK is a ~470 MB pkg at an unversioned URL. Key the cache on its ETag, so a new SDK release
+      # is fetched again, and keep only the extracted libndi.dylib.
+      - name: Look up the NDI SDK's ETag
+        run: |
+          etag=$(curl -fsSIL --retry 3 "$NDI_URL" | tr -d '\r' | awk -F': ' 'tolower($1)=="etag"{e=$2} END{print e}' | tr -dc 'A-Za-z0-9-')
+          [[ -n "$etag" ]] || etag="none-${{ github.run_id }}"
+          echo "NDI_ETAG=$etag" >> "$GITHUB_ENV"
+        env:
+          NDI_URL: https://downloads.ndi.tv/SDK/NDI_SDK_Mac/Install_NDI_SDK_v6_Apple.pkg
+
+      - id: ndi-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ndi-lib
+          key: ndi-${{ env.NDI_ETAG }}
+
+      - name: Fetch the NDI runtime from NDI's SDK
+        if: steps.ndi-cache.outputs.cache-hit != 'true'
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/ndi.pkg" https://downloads.ndi.tv/SDK/NDI_SDK_Mac/Install_NDI_SDK_v6_Apple.pkg
           pkgutil --check-signature "$RUNNER_TEMP/ndi.pkg"
           pkgutil --expand-full "$RUNNER_TEMP/ndi.pkg" "$RUNNER_TEMP/ndi"
           lib=$(find "$RUNNER_TEMP/ndi" -name libndi.dylib -path '*macOS*' | head -1)
           [[ -n "$lib" ]] || { echo "libndi.dylib not found in the NDI SDK package"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ndi-lib"
+          cp "$lib" "$RUNNER_TEMP/ndi-lib/libndi.dylib"
+          rm -rf "$RUNNER_TEMP/ndi.pkg" "$RUNNER_TEMP/ndi"
+
+      # Checked on every run, cached or not.
+      - name: Refuse the NDI runtime unless NDI signed it
+        run: |
+          lib="$RUNNER_TEMP/ndi-lib/libndi.dylib"
           codesign --verify --strict "$lib"
           codesign -dv "$lib" 2>&1 | grep -q 'TeamIdentifier=W8U66ET244' || { echo "libndi.dylib is not signed by NDI (W8U66ET244)"; exit 1; }
           strings "$lib" | grep -m1 'NDI SDK APPLE' || true
           echo "LIBNDI=$lib" >> "$GITHUB_ENV"
 
+      # Syphon is pinned to a commit in build-syphon.sh, so the script's hash identifies the build.
+      - id: syphon-cache
+        uses: actions/cache@v4
+        with:
+          path: vendor/Syphon.framework
+          key: syphon-${{ runner.os }}-${{ hashFiles('scripts/build-syphon.sh') }}
+
       - name: Build Syphon (needs Xcode's Metal toolchain)
+        if: steps.syphon-cache.outputs.cache-hit != 'true'
         run: |
           xcodebuild -downloadComponent MetalToolchain
           ./scripts/build-syphon.sh
